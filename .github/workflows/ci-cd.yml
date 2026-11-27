@@ -49,5 +49,5 @@ jobs:
           context: .
           push: true
           tags: |
-            ghcr.io/${{ github.repository }}:latest
-            ghcr.io/${{ github.repository }}:${{ github.sha }}
+            ghcr.io/nompumelelo1g/codomax-module-06-timetrack:latest
+            ghcr.io/nompumelelo1g/codomax-module-06-timetrack:${{ github.sha }}
