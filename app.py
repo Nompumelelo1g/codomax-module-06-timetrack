@@ -1,16 +1,6 @@
-from flask import Flask, render_template
+from app import create_app
 
-app = Flask(__name__, template_folder="app/templates")
-
-
-@app.route("/")
-def home():
-    return render_template("index.html")
-
-
-@app.route("/health")
-def health():
-    return {"status": "healthy"}, 200
+app = create_app()
 
 
 if __name__ == "__main__":
