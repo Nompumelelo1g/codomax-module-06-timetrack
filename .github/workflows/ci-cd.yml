@@ -27,9 +27,9 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Run tests
-  env:
-    PYTHONPATH: .
-  run: python -m pytest -v
+        env:
+          PYTHONPATH: .
+        run: python -m pytest -v
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
