@@ -1,13 +1,17 @@
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify,g
+from app.database import (
+    get_user_entries,
+    save_entry,
+    get_entry,
+    delete_entry as delete_user_entry
+)
+from app.auth import login_required
 from datetime import datetime
 from uuid import uuid4
 from datetime import date, timedelta
 
 timesheets = Blueprint("timesheets", __name__)
 
-# Temporary local storage.
-# Tomorrow we'll replace this with DynamoDB.
-entries = {}
 
 
 def calculate_work_minutes(start_time, end_time, break_minutes):
@@ -25,17 +29,18 @@ def calculate_work_minutes(start_time, end_time, break_minutes):
     return total_minutes - break_minutes
 
 @timesheets.route("/summary", methods=["GET"])
+@login_required
 def get_summary():
     today = date.today()
     week_start = today - timedelta(days=today.weekday())
 
     daily_entries = [
-        entry for entry in entries.values()
+        entry for entry in get_user_entries(g.user_id).values()
         if entry["work_date"] == today.isoformat()
     ]
 
     weekly_entries = [
-        entry for entry in entries.values()
+        entry for entry in get_user_entries(g.user_id).values()
         if week_start.isoformat() <= entry["work_date"] <= today.isoformat()
     ]
 
@@ -52,7 +57,7 @@ def get_summary():
     })
 
     recent_entries = sorted(
-        entries.values(),
+        get_user_entries(g.user_id).values(),
         key=lambda entry: entry["work_date"],
         reverse=True
     )[:5]
@@ -65,6 +70,7 @@ def get_summary():
     }), 200
 
 @timesheets.route("/entries", methods=["POST"])
+@login_required
 def add_entry():
     data = request.get_json(silent=True) or {}
 
@@ -94,7 +100,8 @@ def add_entry():
             "total_minutes": total_minutes
         }
 
-        entries[entry_id] = entry
+        save_entry(g.user_id,entry)
+
 
         return jsonify(entry), 201
 
@@ -103,17 +110,20 @@ def add_entry():
 
 
 @timesheets.route("/entries", methods=["GET"])
+@login_required
 def get_entries():
-    return jsonify(list(entries.values())), 200
+    return jsonify(list(get_user_entries(g.user_id).values())), 200
 
 
 @timesheets.route("/entries/<entry_id>", methods=["PUT"])
+@login_required
 def update_entry(entry_id):
-    if entry_id not in entries:
-        return jsonify({"error": "Entry not found"}), 404
+    current = get_entry(g.user_id, entry_id)
+
+    if current is None:
+       return jsonify({"error": "Entry not found"}), 404
 
     data = request.get_json(silent=True) or {}
-    current = entries[entry_id]
 
     try:
         work_date = data.get("work_date", current["work_date"])
@@ -144,10 +154,11 @@ def update_entry(entry_id):
 
 
 @timesheets.route("/entries/<entry_id>", methods=["DELETE"])
+@login_required
 def delete_entry(entry_id):
-    if entry_id not in entries:
-        return jsonify({"error": "Entry not found"}), 404
+    deleted = delete_user_entry(g.user_id, entry_id)
 
-    del entries[entry_id]
+    if deleted is None:
+       return jsonify({"error": "Entry not found"}), 404
 
     return jsonify({"message": "Entry deleted successfully"}), 200
