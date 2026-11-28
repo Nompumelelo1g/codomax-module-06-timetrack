@@ -1,33 +1,393 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>TimeTrack | Personal Timesheet</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background: #f4f6fa; }
+        .navbar { background: #202b45; }
+        .brand { color: #fff; font-weight: 700; letter-spacing: .5px; }
+        .stat-card { border: 0; border-radius: 14px; }
+        .main-card { border: 0; border-radius: 14px; }
+        .stat-number { font-size: 1.8rem; font-weight: 700; color: #26385d; }
+        .muted-label { color: #758198; font-size: .9rem; }
+        .btn-primary { background: #435bd5; border-color: #435bd5; }
+        .hidden { display: none !important; }
+    </style>
 </head>
-<body class="bg-light">
+<body>
 
-    <nav class="navbar navbar-dark bg-dark">
-        <div class="container">
-            <span class="navbar-brand">TimeTrack</span>
-        </div>
-    </nav>
+<nav class="navbar navbar-dark">
+    <div class="container">
+        <span class="navbar-brand brand">TimeTrack</span>
+        <button id="logoutBtn" class="btn btn-outline-light btn-sm hidden"
+                onclick="logout()">Log out</button>
+    </div>
+</nav>
 
-    <main class="container py-5">
-        <div class="text-center mb-5">
-            <h1>Welcome to TimeTrack</h1>
-            <p class="text-muted">Your personal work hours, organised.</p>
-        </div>
+<main class="container py-5">
 
-        <div class="card shadow-sm mx-auto" style="max-width: 600px;">
-            <div class="card-body text-center p-4">
-                <h4>Your timesheet dashboard</h4>
-                <p class="text-muted">Track your working hours and view your weekly progress.</p>
-                <p class="mb-0">Your dashboard is being set up.</p>
+    <div class="text-center mb-4">
+        <h1 class="fw-bold">Your time. Your progress.</h1>
+        <p class="text-secondary">Manage your working hours in one place.</p>
+    </div>
+
+    <div id="message" class="alert hidden" role="alert"></div>
+
+    <!-- Authentication -->
+    <section id="authSection" class="row justify-content-center">
+        <div class="col-md-7 col-lg-6">
+            <div class="card main-card shadow-sm">
+                <div class="card-body p-4">
+                    <ul class="nav nav-tabs mb-4" role="tablist">
+                        <li class="nav-item">
+                            <button class="nav-link active" data-bs-toggle="tab"
+                                    data-bs-target="#loginTab" type="button">Login</button>
+                        </li>
+                        <li class="nav-item">
+                            <button class="nav-link" data-bs-toggle="tab"
+                                    data-bs-target="#registerTab" type="button">Register</button>
+                        </li>
+                        <li class="nav-item">
+                            <button class="nav-link" data-bs-toggle="tab"
+                                    data-bs-target="#confirmTab" type="button">Confirm account</button>
+                        </li>
+                    </ul>
+
+                    <div class="tab-content">
+                        <div class="tab-pane fade show active" id="loginTab">
+                            <h4 class="mb-3">Welcome back</h4>
+                            <form onsubmit="login(event)">
+                                <input class="form-control mb-3" id="loginEmail"
+                                       type="email" placeholder="Email address" required>
+                                <input class="form-control mb-3" id="loginPassword"
+                                       type="password" placeholder="Password" required>
+                                <button class="btn btn-primary w-100">Login</button>
+                            </form>
+                        </div>
+
+                        <div class="tab-pane fade" id="registerTab">
+                            <h4 class="mb-3">Create your account</h4>
+                            <form onsubmit="register(event)">
+                                <input class="form-control mb-3" id="registerEmail"
+                                       type="email" placeholder="Email address" required>
+                                <input class="form-control mb-3" id="registerPassword"
+                                       type="password" minlength="8"
+                                       placeholder="Password" required>
+                                <button class="btn btn-primary w-100">Create account</button>
+                            </form>
+                        </div>
+
+                        <div class="tab-pane fade" id="confirmTab">
+                            <h4 class="mb-3">Confirm your account</h4>
+                            <form onsubmit="confirmAccount(event)">
+                                <input class="form-control mb-3" id="confirmEmail"
+                                       type="email" placeholder="Email address" required>
+                                <input class="form-control mb-3" id="confirmCode"
+                                       placeholder="Confirmation code" required>
+                                <button class="btn btn-primary w-100">Confirm account</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
-    </main>
+    </section>
+
+    <!-- Dashboard -->
+    <section id="dashboard" class="hidden">
+
+        <div class="row g-3 mb-4">
+            <div class="col-md-4">
+                <div class="card stat-card shadow-sm">
+                    <div class="card-body">
+                        <div class="muted-label">Today's hours</div>
+                        <div class="stat-number" id="todayHours">0.00</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card stat-card shadow-sm">
+                    <div class="card-body">
+                        <div class="muted-label">Weekly hours</div>
+                        <div class="stat-number" id="weeklyHours">0.00</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card stat-card shadow-sm">
+                    <div class="card-body">
+                        <div class="muted-label">Workdays this week</div>
+                        <div class="stat-number" id="workdays">0</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <div class="card main-card shadow-sm">
+                    <div class="card-body p-4">
+                        <h4 class="mb-3">Add work entry</h4>
+                        <form onsubmit="addEntry(event)">
+                            <label class="form-label">Work date</label>
+                            <input class="form-control mb-3" type="date"
+                                   id="workDate" required>
+
+                            <div class="row">
+                                <div class="col-6">
+                                    <label class="form-label">Start time</label>
+                                    <input class="form-control mb-3" type="time"
+                                           id="startTime" required>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label">End time</label>
+                                    <input class="form-control mb-3" type="time"
+                                           id="endTime" required>
+                                </div>
+                            </div>
+
+                            <label class="form-label">Break (minutes)</label>
+                            <input class="form-control mb-3" type="number"
+                                   id="breakMinutes" min="0" value="60" required>
+
+                            <button class="btn btn-primary w-100">Save entry</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-7">
+                <div class="card main-card shadow-sm">
+                    <div class="card-body p-4">
+                        <h4 class="mb-3">My timesheet entries</h4>
+                        <div class="table-responsive">
+                            <table class="table align-middle">
+                                <thead>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Hours</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="entriesTable">
+                                    <tr><td colspan="3" class="text-muted">
+                                        No entries yet.
+                                    </td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    const messageBox = document.getElementById("message");
+
+    function showMessage(message, success = false) {
+        messageBox.textContent = message;
+        messageBox.className = "alert " +
+            (success ? "alert-success" : "alert-danger");
+    }
+
+    async function api(url, method = "GET", data = null) {
+        const options = {
+            method,
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin"
+        };
+
+        if (data) options.body = JSON.stringify(data);
+
+        const response = await fetch(url, options);
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || "Something went wrong.");
+        }
+
+        return result;
+    }
+
+    async function register(event) {
+        event.preventDefault();
+        try {
+            const result = await api("/register", "POST", {
+                email: document.getElementById("registerEmail").value,
+                password: document.getElementById("registerPassword").value
+            });
+            document.getElementById("confirmEmail").value =
+                document.getElementById("registerEmail").value;
+            showMessage(result.message, true);
+        } catch (error) {
+            showMessage(error.message);
+        }
+    }
+
+    async function confirmAccount(event) {
+        event.preventDefault();
+        try {
+            const result = await api("/confirm", "POST", {
+                email: document.getElementById("confirmEmail").value,
+                code: document.getElementById("confirmCode").value
+            });
+            showMessage(result.message, true);
+        } catch (error) {
+            showMessage(error.message);
+        }
+    }
+
+    async function login(event) {
+        event.preventDefault();
+        try {
+            await api("/login", "POST", {
+                email: document.getElementById("loginEmail").value,
+                password: document.getElementById("loginPassword").value
+            });
+            showDashboard();
+            showMessage("Login successful.", true);
+        } catch (error) {
+            showMessage(error.message);
+        }
+    }
+
+    async function logout() {
+        try {
+            await api("/logout", "POST");
+            document.getElementById("dashboard").classList.add("hidden");
+            document.getElementById("authSection").classList.remove("hidden");
+            document.getElementById("logoutBtn").classList.add("hidden");
+            showMessage("You have logged out.", true);
+        } catch (error) {
+            showMessage(error.message);
+        }
+    }
+
+    async function showDashboard() {
+        document.getElementById("authSection").classList.add("hidden");
+        document.getElementById("dashboard").classList.remove("hidden");
+        document.getElementById("logoutBtn").classList.remove("hidden");
+        await loadDashboard();
+    }
+
+    async function loadDashboard() {
+        try {
+            const [summary, entries] = await Promise.all([
+                api("/summary"),
+                api("/entries")
+            ]);
+
+            document.getElementById("todayHours").textContent =
+                Number(summary.today_hours).toFixed(2);
+            document.getElementById("weeklyHours").textContent =
+                Number(summary.weekly_hours).toFixed(2);
+            document.getElementById("workdays").textContent =
+                summary.workdays;
+
+            const table = document.getElementById("entriesTable");
+            table.innerHTML = "";
+
+            if (!entries.length) {
+                table.innerHTML = '<tr><td colspan="3" class="text-muted">No entries yet.</td></tr>';
+                return;
+            }
+
+            entries.forEach(entry => {
+                const row = document.createElement("tr");
+                const dateCell = document.createElement("td");
+                const hoursCell = document.createElement("td");
+                const actionsCell = document.createElement("td");
+
+                dateCell.textContent = entry.work_date;
+                hoursCell.textContent =
+                    (entry.total_minutes / 60).toFixed(2) + " hrs";
+
+                const edit = document.createElement("button");
+                edit.className = "btn btn-sm btn-outline-primary me-1";
+                edit.textContent = "Edit";
+                edit.onclick = () => editEntry(entry);
+
+                const remove = document.createElement("button");
+                remove.className = "btn btn-sm btn-outline-danger";
+                remove.textContent = "Delete";
+                remove.onclick = () => removeEntry(entry.entry_id);
+
+                actionsCell.append(edit, remove);
+                row.append(dateCell, hoursCell, actionsCell);
+                table.appendChild(row);
+            });
+        } catch (error) {
+            showMessage(error.message);
+            if (error.message.toLowerCase().includes("authentication")) {
+                logout();
+            }
+        }
+    }
+
+    async function addEntry(event) {
+        event.preventDefault();
+        try {
+            await api("/entries", "POST", {
+                work_date: document.getElementById("workDate").value,
+                start_time: document.getElementById("startTime").value,
+                end_time: document.getElementById("endTime").value,
+                break_minutes: document.getElementById("breakMinutes").value
+            });
+
+            event.target.reset();
+            document.getElementById("workDate").value =
+                new Date().toLocaleDateString("en-CA");
+            document.getElementById("breakMinutes").value = 60;
+
+            showMessage("Timesheet entry saved.", true);
+            await loadDashboard();
+        } catch (error) {
+            showMessage(error.message);
+        }
+    }
+
+    async function editEntry(entry) {
+        const breakMinutes = prompt(
+            "Enter the new break duration in minutes:",
+            entry.break_minutes
+        );
+
+        if (breakMinutes === null) return;
+
+        try {
+            await api("/entries/" + entry.entry_id, "PUT", {
+                break_minutes: breakMinutes
+            });
+            showMessage("Entry updated.", true);
+            await loadDashboard();
+        } catch (error) {
+            showMessage(error.message);
+        }
+    }
+
+    async function removeEntry(id) {
+        if (!confirm("Delete this timesheet entry?")) return;
+
+        try {
+            await api("/entries/" + id, "DELETE");
+            showMessage("Entry deleted.", true);
+            await loadDashboard();
+        } catch (error) {
+            showMessage(error.message);
+        }
+    }
+
+    document.getElementById("workDate").value =
+        new Date().toLocaleDateString("en-CA");
+</script>
 
 </body>
 </html>
